@@ -55,6 +55,7 @@ def _handle_recipe(job: Job) -> None:
         video_storage_path=video or None,
         thumbnail_path=_optional_text(payload, "thumbnail"),
         user_id=_optional_uuid(payload, "user_id"),
+        job_id=job.id,
         save=True,
     )
     finish_job(job.id, result.model_dump(mode="json"))

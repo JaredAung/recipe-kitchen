@@ -16,3 +16,8 @@ postman
 supabase
 *.md
 !README.md
+frontend
+infra
+.archify
+.claude
+*.mp4
