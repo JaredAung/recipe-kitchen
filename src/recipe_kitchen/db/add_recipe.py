@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
+from postgrest.exceptions import APIError
 from supabase import Client
 
 from recipe_kitchen.db.supabase import get_supabase_admin
@@ -36,6 +37,36 @@ def _channel_status(recipe: RecipeCreate) -> dict[str, str]:
     return status
 
 
+def _rows(result: Any) -> list[dict[str, Any]]:
+    """Return the rows of a Supabase response as dicts, or an empty list."""
+    return cast(list[dict[str, Any]], result.data or [])
+
+
+def _existing_for_job(db: Client, job_id: str) -> dict[str, Any] | None:
+    """Return the recipe already saved for `job_id` with its children, if any."""
+    found = _rows(
+        db.table("recipes").select("*").eq("extraction_meta->>job_id", job_id).limit(1).execute()
+    )
+    if not found:
+        return None
+    saved = found[0]
+    ingredients = _rows(
+        db.table("recipe_ingredients")
+        .select("*")
+        .eq("recipe_id", saved["id"])
+        .order("sort_order")
+        .execute()
+    )
+    steps = _rows(
+        db.table("recipe_steps")
+        .select("*")
+        .eq("recipe_id", saved["id"])
+        .order("step_order")
+        .execute()
+    )
+    return {**saved, "ingredients": ingredients, "steps": steps}
+
+
 def add_recipe(
     recipe: RecipeCreate | dict[str, Any],
     *,
@@ -45,6 +76,10 @@ def add_recipe(
 
     Uses the admin client unless `client` is passed. Deletes the recipe if
     child-row inserts fail.
+
+    When `extraction_meta` carries a `job_id`, saving is idempotent: a job that
+    runs twice returns the first recipe instead of inserting a second. The unique
+    index in `supabase/schemas/recipes.sql` makes that hold under a race too.
     """
     data = recipe if isinstance(recipe, RecipeCreate) else RecipeCreate.model_validate(recipe)
     db = client or get_supabase_admin()
@@ -60,10 +95,22 @@ def add_recipe(
     if not data.caption_text:
         recipe_payload.pop("caption_text", None)
 
-    inserted = _execute(
-        db.table("recipes").insert(recipe_payload).execute(),
-        "insert recipe",
-    )
+    job_id = str(data.extraction_meta.get("job_id") or "")
+    if job_id and (existing := _existing_for_job(db, job_id)) is not None:
+        return existing
+
+    try:
+        inserted = _execute(
+            db.table("recipes").insert(recipe_payload).execute(),
+            "insert recipe",
+        )
+    except APIError as exc:
+        # Unique violation: a concurrent run for the same job saved it first.
+        if job_id and getattr(exc, "code", None) == "23505":
+            existing = _existing_for_job(db, job_id)
+            if existing is not None:
+                return existing
+        raise
     saved = inserted[0]
     recipe_id = saved["id"]
 

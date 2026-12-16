@@ -299,6 +299,7 @@ def save_node(state: RecipeGraphState) -> dict[str, Any]:
                 "subtitle_text": state.subtitle_text,
                 "validation_issues": [issue.model_dump() for issue in state.validation_issues],
                 "validation_confidence": state.validation_confidence,
+                **({"job_id": state.job_id} if state.job_id else {}),
             },
         )
     )

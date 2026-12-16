@@ -100,6 +100,11 @@ create table public.recipe_steps (
 create index recipe_steps_recipe_id_idx
   on public.recipe_steps (recipe_id, source, step_order);
 
+-- One recipe per extraction job, even if a job is delivered or run twice.
+create unique index recipes_extraction_job_id_key
+  on public.recipes ((extraction_meta ->> 'job_id'))
+  where extraction_meta ? 'job_id';
+
 alter table public.recipes enable row level security;
 alter table public.recipe_ingredients enable row level security;
 alter table public.recipe_steps enable row level security;

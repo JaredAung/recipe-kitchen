@@ -77,6 +77,7 @@ def run_recipe_pipeline(
     video_storage_path: str | None = None,
     thumbnail_path: str | None = None,
     user_id: UUID | None = None,
+    job_id: str | None = None,
     save: bool = True,
 ) -> RecipePipelineResult:
     """Extract from caption, then subtitles, then audio, then visual.
@@ -110,6 +111,7 @@ def run_recipe_pipeline(
                         source_url=source_url,
                         thumbnail_path=thumbnail_path,
                         user_id=user_id,
+                        job_id=job_id,
                     )
                 )
             )

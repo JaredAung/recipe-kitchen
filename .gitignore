@@ -226,3 +226,16 @@ testing-material/
 cheatsheet.txt
 docs/
 .cursor/
+# Generated media and local tool output
+benchmark/**/*.mp4
+Recipe-Kitchen-Demo.mp4
+.archify/
+
+# Terraform
+infra/.terraform/
+*.tfstate
+*.tfstate.*
+infra/*.tfvars
+!infra/terraform.tfvars.example
+crash.log
+infra/.build/

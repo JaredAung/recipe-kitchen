@@ -76,6 +76,7 @@ class RecipeGraphState(BaseModel):
     source_url: str | None = None
     thumbnail_path: str | None = None
     user_id: UUID | None = None
+    job_id: str | None = None
     recipe_id: str = ""
 
 
